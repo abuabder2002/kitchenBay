@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { variantsToPaise, variantsToRupees, variantsToRupeesLite } from '@/lib/pricing';
+import { isEmbeddedImage, productImageUrl } from '@/lib/productImageUrls';
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -132,6 +133,7 @@ export async function GET(req: Request) {
         variants: true,
         attributes: true,
         excludeFromFirstOrderDiscount: true,
+        updatedAt: true,
       }
       }),
       prisma.product.count({ where: whereClause }),
@@ -166,7 +168,8 @@ export async function GET(req: Request) {
         weight: null,
         sizeCategory: p.sizeCategory || null,
         tags: [],
-        image: p.image,
+        // Inline base64 images are served as small cacheable URLs instead (see /api/product-image)
+        image: isEmbeddedImage(p.image) ? productImageUrl(p.id, p.updatedAt, 'main') : p.image,
         subImages: [], // OMIT to prevent 4.5MB Vercel limit
         rating: p.rating,
         reviewCount: p.reviewCount,

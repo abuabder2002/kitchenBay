@@ -78,7 +78,7 @@ export default function ProductDetailPage() {
       setSelectedSize('');
     }
 
-    fetch(`/api/products/${id}`, { cache: 'no-store' })
+    fetch(`/api/products/${id}?view=public`)
       .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (data && !data.error) {

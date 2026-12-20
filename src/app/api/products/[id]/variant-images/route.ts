@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { hostVariantImages } from '@/lib/productImageUrls';
 
 // Lightweight endpoint: returns only { size: image } for a product's variants.
 // Kept separate from GET /api/products/[id] so product-card size chips can
@@ -9,14 +10,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const { id } = await params;
     const product = await prisma.product.findUnique({
       where: { id },
-      select: { variants: true },
+      select: { variants: true, updatedAt: true },
     });
 
     if (!product) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
 
-    const variants = product.variants as Record<string, { image?: string }> | null;
+    const variants = hostVariantImages(product.variants as Record<string, { image?: string }> | null, id, product.updatedAt);
     const images = variants
       ? Object.fromEntries(
           Object.entries(variants)

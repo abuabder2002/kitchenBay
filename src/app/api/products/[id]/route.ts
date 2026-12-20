@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { variantsToPaise, variantsToRupees } from '@/lib/pricing';
+import { hostSubImages, hostVariantImages, isEmbeddedImage, productImageUrl } from '@/lib/productImageUrls';
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -79,17 +80,32 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const shippingFee = existing.shippingFee !== null ? existing.shippingFee / 100 : null;
     const discount = originalPrice > basePrice ? Math.round(((originalPrice - basePrice) / originalPrice) * 100) : 0;
 
+    // Storefront callers pass ?view=public and get inline base64 images swapped for
+    // cacheable URLs. The default (admin edit form) keeps the raw stored values so
+    // saving a product never overwrites image data with a URL.
+    const isPublicView = new URL(req.url).searchParams.get('view') === 'public';
+    const images = isPublicView
+      ? {
+          image: isEmbeddedImage(existing.image) ? productImageUrl(existing.id, existing.updatedAt, 'main') : existing.image,
+          subImages: hostSubImages(existing.subImages, existing.id, existing.updatedAt),
+        }
+      : {};
+    const variantsRupees = variantsToRupees(existing.variants as Record<string, any> | null);
+
     const formattedProduct = {
       ...existing,
+      ...images,
       price: basePrice,
       originalPrice,
       finalPrice: basePrice,
       shippingFee,
       discount,
-      variants: variantsToRupees(existing.variants as Record<string, any> | null),
+      variants: isPublicView ? hostVariantImages(variantsRupees, existing.id, existing.updatedAt) : variantsRupees,
     };
 
-    return NextResponse.json(formattedProduct);
+    const res = NextResponse.json(formattedProduct);
+    if (isPublicView) res.headers.set('Cache-Control', 'public, s-maxage=60');
+    return res;
   } catch (error) {
     console.error('Error fetching product:', error);
     return NextResponse.json({ error: 'Failed to fetch product', details: (error as Error)?.message || String(error) }, { status: 500 });

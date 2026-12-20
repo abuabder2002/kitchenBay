@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { getDbUser } from '@/lib/serverAuth';
 import { prisma } from '@/lib/prisma';
+import { sendOrderStatusEmail } from '@/lib/orderEmail';
 import { calcCheckoutPricing, SHIPPING_FEE_RUPEES } from '@/lib/checkoutPricing';
 
 /** Derive shipping fee in Rupees from a DB product's shippingFee (stored in paise).
@@ -235,6 +236,17 @@ export async function POST(req: NextRequest) {
     const cart = await prisma.cart.findUnique({ where: { userId: user.id } });
     if (cart) {
       await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+    }
+
+    // ── Order confirmation email (COD: nothing else will confirm it) ──
+    // Online payments are confirmed from /api/checkout/verify after payment.
+    if (isCod) {
+      after(async () => {
+        await sendOrderStatusEmail(
+          { id: order.id, customer: user.name, email: user.email },
+          'processing'
+        );
+      });
     }
 
     return NextResponse.json(order, { status: 201 });

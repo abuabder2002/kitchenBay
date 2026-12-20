@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { getDbUser } from '@/lib/serverAuth';
+import { sendOrderStatusEmail } from '@/lib/orderEmail';
 
 /**
  * POST /api/checkout/verify
@@ -68,6 +69,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
 
+    const alreadyPaid = order.paymentStatus === 'PAID';
+
     const updated = await prisma.order.update({
       where: { id: order.id },
       data: { paymentStatus: 'PAID', status: 'PROCESSING' },
@@ -100,6 +103,18 @@ export async function POST(req: NextRequest) {
       if (cart) {
         await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
       }
+    }
+
+    // ── Order confirmation email (server-side, after the response is sent) ──
+    // Sent here instead of from the browser so it still goes out if the
+    // customer closes the tab, and failures are logged on the server.
+    if (!alreadyPaid) {
+      after(async () => {
+        await sendOrderStatusEmail(
+          { id: updated.id, customer: user.name, email: user.email },
+          'processing'
+        );
+      });
     }
 
     // ── Fetch address for response ──────────────────────────

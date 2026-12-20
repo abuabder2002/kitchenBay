@@ -285,23 +285,6 @@ export default function CheckoutPage() {
               confirmButtonColor: '#2563EB'
             });
 
-            fetch('/api/send-email', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                order: {
-                  id: verifyData.orderId,
-                  customer: form.fullName,
-                  email: form.email,
-                  items: items,
-                  subtotal,
-                  cgstAmount: cgstAmountCheckout,
-                  sgstAmount: sgstAmountCheckout,
-                  total: payableTotal
-                },
-                status: 'processing'
-              })
-            }).catch(console.error);
           } catch (err: any) {
             stopTimer();
             setPaymentFailed(true);
@@ -382,23 +365,6 @@ export default function CheckoutPage() {
         confirmButtonColor: '#2563EB'
       });
 
-      fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          order: {
-            id: data.id,
-            customer: form.fullName,
-            email: form.email,
-            items: items,
-            subtotal,
-            cgstAmount: cgstAmountCheckout,
-            sgstAmount: sgstAmountCheckout,
-            total: payableTotal
-          },
-          status: 'processing'
-        })
-      }).catch(console.error);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error placing COD order.');
     } finally {
