@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAdminEmails } from '@/lib/adminAuth';
+import { getMailFrom, BUSINESS_EMAIL } from '@/lib/mailFrom';
 import { getDbUser } from '@/lib/serverAuth';
 import nodemailer from 'nodemailer';
 
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const smtpPort = parseInt(process.env.SMTP_PORT || '587');
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASSWORD;
-    const fromEmail = process.env.SMTP_FROM || smtpUser || adminEmailsList[0];
+    const fromEmail = getMailFrom();
 
     if (!smtpUser || !smtpPass) {
       return NextResponse.json(
@@ -233,6 +234,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     await transporter.sendMail({
       from: fromEmail,
+      replyTo: BUSINESS_EMAIL,
       to: inquiry.email,
       subject: `📋 Your B2B Quotation #${inquiry.id} from Kitchenbay — ₹${grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })} Grand Total`,
       html: quotationEmailHtml,

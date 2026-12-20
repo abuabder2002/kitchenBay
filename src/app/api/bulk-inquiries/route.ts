@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getDbUser } from '@/lib/serverAuth';
 import nodemailer from 'nodemailer';
 import { getAdminEmails } from '@/lib/adminAuth';
+import { getMailFrom, BUSINESS_EMAIL } from '@/lib/mailFrom';
 
 // Link guest inquiries to logged in user if email matches
 // We call this helper inside GET and POST to handle guest-to-user linking
@@ -214,7 +215,7 @@ export async function POST(req: NextRequest) {
     const transporter = createEmailTransporter();
     if (transporter) {
       const adminEmailsList = getAdminEmails();
-      const fromEmail = process.env.SMTP_FROM || adminEmailsList[0];
+      const fromEmail = getMailFrom();
 
       const itemsHtml = productsDetails
         .map(
@@ -230,6 +231,7 @@ export async function POST(req: NextRequest) {
       // 1. Admin Alert Email
       const adminMailOptions = {
         from: fromEmail,
+        replyTo: email,
         to: adminEmailsList.join(','),
         subject: `🚨 [B2B Wholesale Lead] New Bulk Inquiry from ${customerName}`,
         html: `
@@ -275,6 +277,7 @@ export async function POST(req: NextRequest) {
       // 2. Customer Confirmation Email
       const customerMailOptions = {
         from: fromEmail,
+        replyTo: BUSINESS_EMAIL,
         to: email,
         subject: `✅ Inquiry Confirmed: Bulk Order Request at Kitchenbay`,
         html: `

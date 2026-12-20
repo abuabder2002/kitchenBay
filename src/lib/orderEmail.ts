@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import nodemailer from 'nodemailer';
 import { getAdminEmails } from '@/lib/adminAuth';
+import { getMailFrom, BUSINESS_EMAIL } from '@/lib/mailFrom';
 import { prisma } from '@/lib/prisma';
 
 export interface OrderEmailResult {
@@ -24,7 +25,7 @@ export async function sendOrderStatusEmail(order: any, status: string): Promise<
     const smtpPort = process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 587;
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASSWORD;
-    const smtpFrom = process.env.SMTP_FROM || `"Kitchenbay Alerts" <alerts@Kitchenbay.com>`;
+    const smtpFrom = getMailFrom();
 
     if (!smtpHost || !smtpUser || !smtpPass) {
       console.error(`[orderEmail] SMTP not configured — order ${order.id} (${status}) email NOT sent`);
@@ -334,6 +335,7 @@ export async function sendOrderStatusEmail(order: any, status: string): Promise<
 
     await transporter.sendMail({
       from: smtpFrom,
+      replyTo: BUSINESS_EMAIL,
       to: `${customerName} <${customerEmail}>`,
       bcc: getAdminEmails().join(','),
       subject: emailSubject,
